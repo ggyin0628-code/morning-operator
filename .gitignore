@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.pnpm-store/
+.playwright-cli/
+.DS_Store
+*.log
+output/playwright/upload-smoke.csv
