@@ -77,13 +77,15 @@ export interface ImportResult {
   totalRows: number;
 }
 
-export type ApprovalStatus = '草稿' | '待主管核准' | '已核准' | '已拒絕' | 'Demo 不執行';
+export type DataSourceMode = 'none' | 'sample' | 'upload';
+
+export type ApprovalStatus = '草稿' | '待主管核准' | '已核准' | '已拒絕' | '範例模式不執行';
 
 export interface RecommendationApproval {
   suggestion: string;
   reason: string;
   requiredRole: string;
   reversible: boolean;
-  demoStatus: 'Demo 不執行';
+  demoStatus: '範例模式不執行';
   nonExecutionReason: string;
 }

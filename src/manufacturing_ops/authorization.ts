@@ -3,7 +3,7 @@ export const AUTHORIZATION_VERSION = 'CNC-DATA-AUTH-v1.0';
 export const authorizationItems = [
   { id: 'dataRights', label: '我確認有權使用及分析本次上傳資料。' },
   { id: 'noUnauthorizedPersonalData', label: '資料不包含未經授權的客戶、員工或供應商個資。' },
-  { id: 'demoOnly', label: '我了解本系統為 Demo，不會修改 MES、SAP 或正式生產資料。' },
+  { id: 'demoOnly', label: '我了解本系統為範例工具，不會修改 MES、SAP 或正式生產資料。' },
   { id: 'advisoryOnly', label: '我了解分析結果是管理建議，不是自動生產指令。' },
 ] as const;
 

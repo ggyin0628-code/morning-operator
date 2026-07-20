@@ -1,6 +1,6 @@
 import type { AnalyzedOrder, ApprovalStatus, RecommendationApproval } from './types';
 
-export const approvalStatuses: ApprovalStatus[] = ['草稿', '待主管核准', '已核准', '已拒絕', 'Demo 不執行'];
+export const approvalStatuses: ApprovalStatus[] = ['草稿', '待主管核准', '已核准', '已拒絕', '範例模式不執行'];
 
 export const consequentialActions = [
   { id: 'schedule', label: '修改生產排程', role: '生管主管', reversible: true },
@@ -22,9 +22,9 @@ export function blockConsequentialAction(actionId: ConsequentialActionId) {
     action: action.label,
     requiredRole: action.role,
     reversible: action.reversible,
-    approvalStatus: 'Demo 不執行' as const,
+    approvalStatus: '範例模式不執行' as const,
     executed: false as const,
-    reason: 'Demo 未連接正式系統或對外通道，無論核准狀態皆不執行。',
+    reason: '範例模式未連接正式系統或對外通道，無論核准狀態皆不執行。',
   };
 }
 
@@ -41,7 +41,7 @@ export function recommendationApproval(order: AnalyzedOrder): RecommendationAppr
     reason: order.risks.length ? `判定規則：${order.risks.join('、')}；風險等級 ${order.riskLevel}（${order.riskScore} 分）。` : '目前未觸發異常規則。',
     requiredRole: roleFor(order),
     reversible: true,
-    demoStatus: 'Demo 不執行',
-    nonExecutionReason: '此內容僅是管理建議；Demo 不修改排程、採購、MES、SAP、工單或對外通知。',
+    demoStatus: '範例模式不執行',
+    nonExecutionReason: '此內容僅是管理建議；範例模式不修改排程、採購、MES、SAP、工單或對外通知。',
   };
 }

@@ -3,7 +3,7 @@ import { AlertTriangle, ArrowDownToLine, CheckCircle2, FileSpreadsheet, ShieldCh
 import {
   AUTHORIZATION_VERSION, authorizationItems, hasCompleteAuthorization, manufacturingOpsPack,
   requiredHeaders, type AuthorizationChecks, type AuthorizationItemId, type AuthorizationRecord,
-  type ApprovalStatus, type ImportError, type WorkOrder,
+  type ApprovalStatus, type DataSourceMode, type ImportError, type WorkOrder,
 } from '../manufacturing_ops';
 
 const fieldHints: Record<string, string> = {
@@ -19,6 +19,7 @@ interface Props {
   onCheck: (id: AuthorizationItemId, checked: boolean) => void;
   authorizationRecord: AuthorizationRecord | null;
   demoSessionId: string;
+  sourceMode: DataSourceMode;
   stagedOrders: WorkOrder[];
   importErrors: ImportError[];
   source: string;
@@ -26,7 +27,6 @@ interface Props {
   analysisTime: string;
   approvalStatus: ApprovalStatus;
   onFile: (file?: File) => void;
-  onBlockedUpload: () => void;
   onLoadDemo: () => void;
   onDownloadCsv: () => void;
   onDownloadXlsx: () => void;
@@ -45,28 +45,35 @@ export function DataIntake(props: Props) {
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
-    if (!authorized) return props.onBlockedUpload();
     props.onFile(event.dataTransfer.files[0]);
   }
+
+  const authorizationStatus = props.sourceMode === 'sample'
+    ? '範例資料免正式授權'
+    : props.authorizationRecord?.authorizationStatus ?? (props.sourceMode === 'upload' ? '未授權' : '未適用');
 
   return (
     <section className="intake-grid" id="data-authorization">
       <article className="panel authorization-panel">
         <div className="panel-heading"><div><span className="section-kicker">DATA AUTHORIZATION</span><h2>資料授權確認</h2></div><ShieldCheck size={24} /></div>
-        <p className="panel-intro">四項皆須由使用者主動勾選。系統只記錄時間、Demo session ID、版本與狀態，不記錄姓名、電話、Email 或身分證字號。</p>
+        <p className="panel-intro">使用者上傳 CSV／XLSX 時，四項皆須主動勾選。系統只記錄授權時間、本機 session ID、版本與狀態，不記錄姓名、電話、Email 或身分證字號。</p>
         <div className="authorization-list">
           {authorizationItems.map((item) => (
             <label key={item.id}>
-              <input type="checkbox" checked={props.checks[item.id]} onChange={(event) => props.onCheck(item.id, event.target.checked)} />
+              <input type="checkbox" disabled={props.sourceMode === 'sample'} checked={props.checks[item.id]} onChange={(event) => props.onCheck(item.id, event.target.checked)} />
               <span>{item.label}</span>
             </label>
           ))}
         </div>
-        {!authorized && <div className="inline-warning"><AlertTriangle size={16} />請先完成全部四項資料授權確認，才能上傳或執行分析。</div>}
+        {props.sourceMode === 'sample'
+          ? <div className="inline-warning sample-ready"><CheckCircle2 size={16} />內建範例資料不建立正式授權紀錄，可直接執行分析。</div>
+          : props.sourceMode === 'upload' && !authorized
+            ? <div className="inline-warning"><AlertTriangle size={16} />請先完成全部四項資料授權確認，才能執行分析。</div>
+            : <div className="inline-warning neutral"><ShieldCheck size={16} />上傳檔案可先在本機預覽；執行分析前必須完成四項授權。</div>}
         <dl className="authorization-record">
-          <div><dt>授權狀態</dt><dd className={props.authorizationRecord ? 'good' : 'pending'}>{props.authorizationRecord?.authorizationStatus ?? '未授權'}</dd></div>
-          <div><dt>授權時間</dt><dd>{props.authorizationRecord?.authorizationTime ?? '—'}</dd></div>
-          <div><dt>Demo session ID</dt><dd>{props.demoSessionId}</dd></div>
+          <div><dt>授權狀態</dt><dd data-testid="authorization-status" className={props.authorizationRecord || props.sourceMode === 'sample' ? 'good' : 'pending'}>{authorizationStatus}</dd></div>
+          <div><dt>授權時間</dt><dd data-testid="authorization-time">{props.authorizationRecord?.authorizationTime ?? '—'}</dd></div>
+          <div><dt>本機 session ID</dt><dd>{props.demoSessionId}</dd></div>
           <div><dt>授權版本</dt><dd>{AUTHORIZATION_VERSION}</dd></div>
         </dl>
       </article>
@@ -74,18 +81,18 @@ export function DataIntake(props: Props) {
       <article className="panel delivery-panel">
         <div className="panel-heading"><div><span className="section-kicker">DELIVERY WORKFLOW</span><h2>範本、上傳與分析</h2></div><FileSpreadsheet size={24} /></div>
         <div className="template-actions">
-          <button className="secondary" onClick={props.onDownloadXlsx}><ArrowDownToLine size={15} />Excel Demo 範本</button>
-          <button className="secondary" onClick={props.onDownloadCsv}><ArrowDownToLine size={15} />CSV Demo 範本</button>
-          <button className="secondary" onClick={props.onLoadDemo}><CheckCircle2 size={15} />一鍵載入 Demo 資料</button>
+          <button className="secondary" onClick={props.onDownloadXlsx}><ArrowDownToLine size={15} />Excel 範例範本</button>
+          <button className="secondary" onClick={props.onDownloadCsv}><ArrowDownToLine size={15} />CSV 範例範本</button>
+          <button className="secondary" onClick={props.onLoadDemo}><CheckCircle2 size={15} />載入範例資料</button>
         </div>
         <details className="field-spec" open>
           <summary>上傳欄位規格（共 {requiredHeaders.length} 欄）</summary>
           <div className="field-spec-grid">{requiredHeaders.map((header) => <div key={header}><strong>{header}</strong><span>{fieldHints[header]}</span></div>)}</div>
         </details>
-        <div className={`drop-zone ${authorized ? '' : 'locked'}`} onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
-          <Upload size={23} /><div><strong>上傳 Excel／CSV</strong><span>{authorized ? '拖曳檔案到此，或選擇檔案；只在瀏覽器記憶體處理。' : '完成四項授權確認後才可選擇檔案。'}</span></div>
-          <button className="primary compact" disabled={!authorized} onClick={() => authorized ? inputRef.current?.click() : props.onBlockedUpload()}>選擇檔案</button>
-          <input ref={inputRef} hidden type="file" accept=".csv,.xlsx,.xls" onChange={handleFile} />
+        <div className="drop-zone" onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
+          <Upload size={23} /><div><strong>上傳 Excel／CSV</strong><span>可先選擇檔案並在本機預覽；完成四項授權後才能分析。</span></div>
+          <button className="primary compact" onClick={() => inputRef.current?.click()}>選擇檔案</button>
+          <input ref={inputRef} data-testid="work-order-file-input" hidden type="file" accept=".csv,.xlsx,.xls" onChange={handleFile} />
         </div>
         <button className="analysis-button" onClick={props.onRunAnalysis}><ShieldCheck size={17} />執行生產異常分析</button>
       </article>
@@ -93,11 +100,11 @@ export function DataIntake(props: Props) {
       <article className="panel metadata-panel">
         <div className="panel-heading"><div><span className="section-kicker">AUDIT METADATA</span><h2>交付狀態</h2></div></div>
         <dl className="metadata-grid">
-          <div><dt>Demo 模式</dt><dd>啟用</dd></div><div><dt>資料來源</dt><dd>{props.source}</dd></div>
+          <div><dt>範例模式</dt><dd>{props.sourceMode === 'sample' ? '啟用' : '關閉'}</dd></div><div><dt>資料來源</dt><dd>{props.source}</dd></div>
           <div><dt>上傳時間</dt><dd>{props.uploadTime || '—'}</dd></div><div><dt>分析時間</dt><dd>{props.analysisTime || '—'}</dd></div>
           <div><dt>分析規則版本</dt><dd>{manufacturingOpsPack.analysisRulesVersion}</dd></div><div><dt>資料筆數</dt><dd>{props.stagedOrders.length + props.importErrors.length}</dd></div>
           <div><dt>成功筆數</dt><dd>{props.stagedOrders.length}</dd></div><div><dt>失敗筆數</dt><dd>{props.importErrors.length}</dd></div>
-          <div><dt>授權狀態</dt><dd>{props.authorizationRecord?.authorizationStatus ?? '未授權'}</dd></div><div><dt>核准狀態</dt><dd>{props.approvalStatus}</dd></div>
+          <div><dt>授權狀態</dt><dd>{authorizationStatus}</dd></div><div><dt>核准狀態</dt><dd>{props.approvalStatus}</dd></div>
         </dl>
       </article>
 

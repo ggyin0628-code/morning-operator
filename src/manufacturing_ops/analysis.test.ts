@@ -10,7 +10,7 @@ const baseOrder: WorkOrder = {
 };
 
 describe('manufacturing_ops 分析規則', () => {
-  it('Demo 至少有 20 筆且包含必要情境', () => {
+  it('範例資料至少有 20 筆且包含必要情境', () => {
     const result = analyzeWorkOrders(demoWorkOrders);
     expect(demoWorkOrders.length).toBeGreaterThanOrEqual(20);
     expect(result.orders.some((order) => order.risks.includes('逾期'))).toBe(true);
@@ -61,7 +61,7 @@ describe('manufacturing_ops 分析規則', () => {
 
   it('缺料與未成套可同時判定，相同機台會合併負荷', () => {
     const orders = [
-      { ...baseOrder, 工單號碼: 'MULTI-1', 缺料狀態: '缺料：Demo 鋼材', 成套狀態: '未成套', 機台編號: 'MC-SAME', 訂單數量: 200, 已完成數量: 0 },
+      { ...baseOrder, 工單號碼: 'MULTI-1', 缺料狀態: '缺料：範例鋼材', 成套狀態: '未成套', 機台編號: 'MC-SAME', 訂單數量: 200, 已完成數量: 0 },
       { ...baseOrder, 工單號碼: 'MULTI-2', 機台編號: 'MC-SAME', 訂單數量: 100, 已完成數量: 0 },
     ];
     const result = analyzeWorkOrders(orders, new Date('2026-07-17T12:00:00'));

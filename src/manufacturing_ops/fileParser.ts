@@ -74,7 +74,7 @@ export async function parseWorkOrderFileDetailed(file: File): Promise<ImportResu
   );
   if (formulaCell) return {
     validRows: [], totalRows: matrix.length - 1,
-    errors: [{ row: XLSX.utils.decode_cell(formulaCell[0]).r + 1, orderId: '', reason: 'Demo 不接受公式儲存格；請先貼上為值再匯入。' }],
+    errors: [{ row: XLSX.utils.decode_cell(formulaCell[0]).r + 1, orderId: '', reason: '範例工具不接受公式儲存格；請先貼上為值再匯入。' }],
   };
 
   const headers = matrix[0].map(normalizeHeader);
@@ -127,7 +127,7 @@ export async function downloadDemoCsv(orders: WorkOrder[]) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = 'CNC_早安廠長_Demo工單.csv';
+  anchor.download = 'CNC_早安廠長_範例工單.csv';
   anchor.click();
   URL.revokeObjectURL(url);
 }
@@ -136,6 +136,6 @@ export async function downloadDemoXlsx(orders: WorkOrder[]) {
   const XLSX = await import('xlsx');
   const sheet = XLSX.utils.json_to_sheet(orders, { header: [...requiredHeaders] });
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, sheet, 'Demo工單');
-  XLSX.writeFile(workbook, 'CNC_早安廠長_Demo工單.xlsx');
+  XLSX.utils.book_append_sheet(workbook, sheet, '範例工單');
+  XLSX.writeFile(workbook, 'CNC_早安廠長_範例工單.xlsx');
 }
