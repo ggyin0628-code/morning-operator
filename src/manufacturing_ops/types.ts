@@ -35,11 +35,13 @@ export interface WorkOrder {
 }
 
 export type RiskKind = '逾期' | '可能延誤' | '缺料' | '未成套' | '機台高負荷' | '庫存異常' | '長交期物料';
+export type RiskLevel = '正常' | '需留意' | '高風險' | '重大風險';
 
 export interface AnalyzedOrder extends WorkOrder {
   completionRate: number;
   daysToDue: number;
   riskScore: number;
+  riskLevel: RiskLevel;
   risks: RiskKind[];
   suggestion: string;
 }
@@ -61,4 +63,27 @@ export interface ManufacturingAnalysis {
   highRiskCount: number;
   inventoryTotal: number;
   overloadedMachines: MachineLoad[];
+}
+
+export interface ImportError {
+  row: number;
+  orderId: string;
+  reason: string;
+}
+
+export interface ImportResult {
+  validRows: WorkOrder[];
+  errors: ImportError[];
+  totalRows: number;
+}
+
+export type ApprovalStatus = '草稿' | '待主管核准' | '已核准' | '已拒絕' | 'Demo 不執行';
+
+export interface RecommendationApproval {
+  suggestion: string;
+  reason: string;
+  requiredRole: string;
+  reversible: boolean;
+  demoStatus: 'Demo 不執行';
+  nonExecutionReason: string;
 }

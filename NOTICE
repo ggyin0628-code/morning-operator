@@ -1,0 +1,19 @@
+CNC 早安廠長
+Copyright 2026 CNC 早安廠長 contributors
+
+This product is a derivative work based on Morning Operator / 早安店長:
+https://github.com/mars-tw/morning-operator
+
+Morning Operator / 早安店長 is licensed under the Apache License, Version 2.0.
+Copyright 2026 早安店長 contributors.
+
+The upstream repository did not contain a NOTICE file when inspected at
+commit a6bd0f69406c3835dad0fad17494e85aa99580c7 on 2026-07-20. This NOTICE
+therefore adds attribution for this derivative and does not replace or alter
+any upstream NOTICE content.
+
+CNC 早安廠長 is an independently modified Demo and is not an official product
+of, or endorsed by, the original authors. See ATTRIBUTION.md for the detailed
+change list and responsibility boundaries.
+
+This NOTICE is informational only and does not modify the Apache License 2.0.

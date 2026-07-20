@@ -1,5 +1,5 @@
 import { manufacturingOpsPack } from './config';
-import type { AnalyzedOrder, MachineLoad, ManufacturingAnalysis, RiskKind, WorkOrder } from './types';
+import type { AnalyzedOrder, MachineLoad, ManufacturingAnalysis, RiskKind, RiskLevel, WorkOrder } from './types';
 
 const dayDiff = (isoDate: string, today: Date) => {
   const target = new Date(`${isoDate}T12:00:00`);
@@ -9,6 +9,13 @@ const dayDiff = (isoDate: string, today: Date) => {
 };
 
 const isIncomplete = (order: WorkOrder) => order.已完成數量 < order.訂單數量;
+
+export function riskLevelFor(score: number): RiskLevel {
+  if (score <= 0) return '正常';
+  if (score < manufacturingOpsPack.thresholds.highRiskScore) return '需留意';
+  if (score < manufacturingOpsPack.thresholds.criticalRiskScore) return '高風險';
+  return '重大風險';
+}
 
 function suggestionFor(risks: RiskKind[], order: WorkOrder) {
   if (risks.includes('缺料') || risks.includes('長交期物料')) return `請物管確認「${order.缺料狀態.replace('缺料：', '')}」到料日，再由生管人工調整。`;
@@ -46,17 +53,14 @@ export function analyzeWorkOrders(workOrders: WorkOrder[], today = new Date()): 
     const completionRate = Math.min(100, Math.round((order.已完成數量 / Math.max(1, order.訂單數量)) * 100));
     const risks: RiskKind[] = [];
     if (incomplete && daysToDue < 0) risks.push('逾期');
-    if (incomplete && daysToDue >= 0 && daysToDue <= 3 && (completionRate < 80 || order.缺料狀態 !== '正常' || order.成套狀態 !== '已成套')) risks.push('可能延誤');
+    if (incomplete && daysToDue >= 0 && daysToDue <= manufacturingOpsPack.thresholds.delayWindowDays && (completionRate < manufacturingOpsPack.thresholds.delayCompletionRate || order.缺料狀態 !== '正常' || order.成套狀態 !== '已成套')) risks.push('可能延誤');
     if (incomplete && order.缺料狀態 !== '正常') risks.push('缺料');
     if (incomplete && order.成套狀態 !== '已成套') risks.push('未成套');
     if (incomplete && overloaded.has(order.機台編號)) risks.push('機台高負荷');
     if (order.庫存金額 >= manufacturingOpsPack.thresholds.inventoryAnomaly) risks.push('庫存異常');
     if (incomplete && order.缺料狀態.includes('長交期')) risks.push('長交期物料');
-    const weights: Record<RiskKind, number> = {
-      逾期: 40, 可能延誤: 25, 缺料: 25, 未成套: 15, 機台高負荷: 15, 庫存異常: 10, 長交期物料: 20,
-    };
-    const riskScore = Math.min(100, risks.reduce((sum, risk) => sum + weights[risk], 0));
-    return { ...order, completionRate, daysToDue, riskScore, risks, suggestion: suggestionFor(risks, order) };
+    const riskScore = Math.min(100, risks.reduce((sum, risk) => sum + manufacturingOpsPack.riskWeights[risk], 0));
+    return { ...order, completionRate, daysToDue, riskScore, riskLevel: riskLevelFor(riskScore), risks, suggestion: suggestionFor(risks, order) };
   });
 
   return {

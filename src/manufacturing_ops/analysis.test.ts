@@ -42,4 +42,30 @@ describe('manufacturing_ops 分析規則', () => {
     expect(result.orders[0].risks).not.toContain('逾期');
     expect(result.orders[0].risks).not.toContain('缺料');
   });
+
+  it('三日邊界包含今日與第三日，但不包含第四日', () => {
+    const today = new Date('2026-07-17T12:00:00');
+    expect(analyzeWorkOrders([{ ...baseOrder, 預計完成日: '2026-07-17' }], today).orders[0].risks).toContain('可能延誤');
+    expect(analyzeWorkOrders([{ ...baseOrder, 預計完成日: '2026-07-20' }], today).orders[0].risks).toContain('可能延誤');
+    expect(analyzeWorkOrders([{ ...baseOrder, 預計完成日: '2026-07-21' }], today).orders[0].risks).not.toContain('可能延誤');
+  });
+
+  it('零訂單量與超額完成資料不會除以零或誤判逾期', () => {
+    const result = analyzeWorkOrders([
+      { ...baseOrder, 工單號碼: 'ZERO', 訂單數量: 0, 已完成數量: 0 },
+      { ...baseOrder, 工單號碼: 'OVER', 訂單數量: 10, 已完成數量: 12 },
+    ], new Date('2026-07-17T12:00:00'));
+    expect(result.orders.every((order) => Number.isFinite(order.completionRate))).toBe(true);
+    expect(result.orders.every((order) => !order.risks.includes('逾期'))).toBe(true);
+  });
+
+  it('缺料與未成套可同時判定，相同機台會合併負荷', () => {
+    const orders = [
+      { ...baseOrder, 工單號碼: 'MULTI-1', 缺料狀態: '缺料：Demo 鋼材', 成套狀態: '未成套', 機台編號: 'MC-SAME', 訂單數量: 200, 已完成數量: 0 },
+      { ...baseOrder, 工單號碼: 'MULTI-2', 機台編號: 'MC-SAME', 訂單數量: 100, 已完成數量: 0 },
+    ];
+    const result = analyzeWorkOrders(orders, new Date('2026-07-17T12:00:00'));
+    expect(result.orders[0].risks).toEqual(expect.arrayContaining(['缺料', '未成套', '機台高負荷']));
+    expect(result.machineLoads[0]).toMatchObject({ machine: 'MC-SAME', remaining: 300, orderCount: 2, overloaded: true });
+  });
 });

@@ -1,25 +1,76 @@
 import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
 
 const requiredFiles = [
-  'dist/index.html',
-  'src/manufacturing_ops/config.ts',
-  'src/manufacturing_ops/demoData.ts',
-  'src/manufacturing_ops/analysis.ts',
-  'src/manufacturing_ops/fileParser.ts',
+  'dist/index.html', 'LICENSE', 'NOTICE', 'ATTRIBUTION.md',
+  'src/manufacturing_ops/config.ts', 'src/manufacturing_ops/demoData.ts',
+  'src/manufacturing_ops/analysis.ts', 'src/manufacturing_ops/fileParser.ts',
+  'src/manufacturing_ops/authorization.ts', 'src/manufacturing_ops/approval.ts',
+  'src/manufacturing_ops/report.ts', 'src/manufacturing_ops/commercial.ts',
+  'docs/QUICK_START.zh-TW.md', 'docs/USER_GUIDE.zh-TW.md',
+  'docs/ACCEPTANCE_CHECKLIST.zh-TW.md', 'docs/DATA_AUTHORIZATION.zh-TW.md',
+  'docs/COMMERCIAL_BOUNDARIES.zh-TW.md', 'docs/DEMO_SCRIPT.zh-TW.md',
+  'docs/assets/dashboard-demo.png', 'docs/assets/authorization-demo.png', 'docs/assets/commercial-plan-demo.png',
+  'playwright.config.ts', 'tests/e2e/commercial-delivery.spec.ts',
 ];
 
 for (const file of requiredFiles) await stat(file);
 
-const config = await readFile('src/manufacturing_ops/config.ts', 'utf8');
+const [license, notice, attribution, readme, config, demoData, app, dataIntake, teacherAcceptance, commercialUi, commercialLogic, packageJson, gitignore, workflow, quickStart] = await Promise.all([
+  readFile('LICENSE', 'utf8'), readFile('NOTICE', 'utf8'), readFile('ATTRIBUTION.md', 'utf8'),
+  readFile('README.md', 'utf8'), readFile('src/manufacturing_ops/config.ts', 'utf8'),
+  readFile('src/manufacturing_ops/demoData.ts', 'utf8'), readFile('src/App.tsx', 'utf8'),
+  readFile('src/components/DataIntake.tsx', 'utf8'), readFile('src/components/TeacherAcceptance.tsx', 'utf8'),
+  readFile('src/components/CommercialSection.tsx', 'utf8'), readFile('src/manufacturing_ops/commercial.ts', 'utf8'), readFile('package.json', 'utf8'),
+  readFile('.gitignore', 'utf8'), readFile('.github/workflows/deploy-pages.yml', 'utf8'), readFile('docs/QUICK_START.zh-TW.md', 'utf8'),
+]);
+
+if (!license.includes('Apache License') || !license.includes('Version 2.0, January 2004') || license.length < 10_000) throw new Error('LICENSE 不是完整的 Apache License 2.0 原文。');
+if (!notice.includes('Morning Operator / 早安店長') || !notice.includes('did not contain a NOTICE')) throw new Error('NOTICE 缺少上游歸屬或查核說明。');
+for (const phrase of ['https://github.com/mars-tw/morning-operator', 'Apache License 2.0', '不是原作者的官方產品', '責任界線']) {
+  if (!attribution.includes(phrase)) throw new Error(`ATTRIBUTION.md 缺少：${phrase}`);
+}
+if (!readme.includes('來源、授權與修改聲明')) throw new Error('README 缺少來源、授權與修改聲明。');
+if (readme.includes('output/playwright')) throw new Error('README 不得引用 output/playwright 暫存圖片。');
+if (/\/Users\/[^/]+/.test(`${readme}\n${quickStart}`)) throw new Error('公開文件包含本機使用者絕對路徑。');
+
 for (const capability of ['reporting', 'document_ops', 'operations_alerts', 'scheduling']) {
   if (!config.includes(capability)) throw new Error(`缺少能力宣告：${capability}`);
 }
-for (const safeguard of ['不得自動修改生產排程', '不得自動建立採購單', '不得自動修改 MES 或 SAP', '不得自動對客戶承諾交期', '所有對外通知必須人工核准']) {
+for (const phrase of ["baseRisk: 'medium'", 'data_access', 'workflow_scope', 'schedule_change', 'outbound_message', 'production_delivery']) {
+  if (!config.includes(phrase)) throw new Error(`產業包缺少風險或核准宣告：${phrase}`);
+}
+for (const safeguard of ['不得自動修改生產排程', '不得自動建立採購單', '不得自動修改 MES', '不得自動修改 SAP', '不得自動承諾客戶交期', '不得自動刪除或關閉工單', '不得自動寄 Email', '不得自動發 LINE']) {
   if (!config.includes(safeguard)) throw new Error(`缺少風險限制：${safeguard}`);
 }
 
-const demoData = await readFile('src/manufacturing_ops/demoData.ts', 'utf8');
+for (const ignored of ['node_modules/', 'dist/', '.pnpm-store/', '.playwright-cli/', '.DS_Store', '*.log', '.env', '.env.local', '.env.*.local', 'output/', 'test-results/', 'playwright-report/', 'coverage/']) {
+  if (!gitignore.includes(ignored)) throw new Error(`.gitignore 缺少：${ignored}`);
+}
+if (!quickStart.includes('pnpm@11.5.2') || !readme.includes('playwright install chromium')) throw new Error('README／快速開始缺少固定 pnpm 或 Playwright Chromium 安裝方式。');
+const packageManagerMajor = JSON.parse(packageJson).packageManager?.match(/pnpm@(\d+)/)?.[1];
+const workflowPnpmMajor = workflow.match(/version:\s*(\d+)/)?.[1];
+if (!packageManagerMajor || packageManagerMajor !== workflowPnpmMajor) throw new Error('packageManager 與 GitHub Actions 的 pnpm major 不一致。');
+
 const demoCount = (demoData.match(/order\('MO-/g) ?? []).length;
 if (demoCount < 20) throw new Error(`Demo 工單只有 ${demoCount} 筆，至少需要 20 筆。`);
 
-console.log(`verify passed: ${requiredFiles.length} 個必要檔案、4 項能力、5 項護欄、${demoCount} 筆 Demo 工單`);
+const uiSource = `${app}\n${dataIntake}\n${teacherAcceptance}\n${commercialUi}`;
+for (const phrase of ['資料授權', '執行生產異常分析', '下載每日報告', '清除並恢復初始狀態', '老師驗收入口', '開源來源與授權']) {
+  if (!uiSource.includes(phrase)) throw new Error(`首頁缺少商用交付入口：${phrase}`);
+}
+if (/fetch\s*\(|XMLHttpRequest|https?:\/\/(?:api\.|checkout\.|line\.)/i.test(commercialUi)) throw new Error('商業方案或 Demo 評估表單包含外部傳送／金流呼叫。');
+if (!commercialLogic.includes('並非正式報價或獲利保證')) throw new Error('方案頁缺少非正式報價／非保證聲明。');
+if (!JSON.parse(packageJson).scripts?.['test:e2e']) throw new Error('package.json 缺少 test:e2e。');
+
+const markdownFiles = ['README.md', 'ATTRIBUTION.md', ...requiredFiles.filter((file) => file.endsWith('.md'))];
+for (const markdownFile of new Set(markdownFiles)) {
+  const content = await readFile(markdownFile, 'utf8');
+  for (const match of content.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/g)) {
+    const target = match[1].split('#')[0];
+    if (!target || /^(?:https?:|mailto:)/.test(target)) continue;
+    await stat(path.resolve(path.dirname(markdownFile), decodeURIComponent(target)));
+  }
+}
+
+console.log(`verify passed: ${requiredFiles.length} 個必要檔案、Apache-2.0 歸屬、4 項能力、8 項護欄、${demoCount} 筆 Demo 工單、商用交付與 E2E 入口`);

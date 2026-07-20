@@ -1,5 +1,13 @@
-export { analyzeWorkOrders } from './analysis';
+export { analyzeWorkOrders, riskLevelFor } from './analysis';
 export { manufacturingOpsPack } from './config';
 export { demoWorkOrders } from './demoData';
-export { downloadDemoCsv, parseWorkOrderFile } from './fileParser';
-export type { AnalyzedOrder, ManufacturingAnalysis, RiskKind, WorkOrder } from './types';
+export { downloadDemoCsv, downloadDemoXlsx, parseWorkOrderFile, parseWorkOrderFileDetailed } from './fileParser';
+export { AUTHORIZATION_VERSION, authorizationItems, authorizationRecordContainsPersonalData, createAuthorizationRecord, createDemoSessionId, emptyAuthorizationChecks, hasCompleteAuthorization } from './authorization';
+export { approvalStatuses, blockConsequentialAction, consequentialActions, recommendationApproval } from './approval';
+export { benefitDisclaimer, calculateBenefit, pricingDisclaimer } from './commercial';
+export { buildAnomalyCsv, buildDailyReport, buildErrorCsv, downloadTextFile, workOrderPreview } from './report';
+export { requiredHeaders } from './types';
+export type { AuthorizationChecks, AuthorizationRecord, AuthorizationItemId } from './authorization';
+export type { BenefitInputs, BenefitResult } from './commercial';
+export type { ReportMetadata } from './report';
+export type { AnalyzedOrder, ApprovalStatus, ImportError, ImportResult, ManufacturingAnalysis, RecommendationApproval, RiskKind, RiskLevel, WorkOrder } from './types';
