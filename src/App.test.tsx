@@ -32,7 +32,7 @@ describe('CNC 早安廠長公開首頁', () => {
       '工單號碼,品號,品名,訂單數量,已完成數量,預計開始日,預計完成日,目前製程,下一製程,缺料狀態,成套狀態,機台編號,庫存金額,客戶交期',
       'MO-UPLOAD-01,P-001,測試治具,10,4,2026-07-19,2026-07-25,車削,研磨,正常,已成套,MC-01,2000,2026-07-27',
     ].join('\n');
-    const file = { name: '工單.csv', text: async () => csv } as File;
+    const file = { name: '工單.csv', size: new TextEncoder().encode(csv).byteLength, type: 'text/csv', text: async () => csv } as File;
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('檔案已完成預覽，完成資料授權後即可分析。'));
     fireEvent.click(screen.getByRole('button', { name: /執行生產異常分析/ }));
@@ -46,7 +46,7 @@ describe('CNC 早安廠長公開首頁', () => {
       '工單號碼,品號,品名,訂單數量,已完成數量,預計開始日,預計完成日,目前製程,下一製程,缺料狀態,成套狀態,機台編號,庫存金額,客戶交期',
       'MO-AUTH-01,P-002,授權測試工件,12,5,2026-07-19,2026-07-25,車削,研磨,正常,已成套,MC-02,3000,2026-07-27',
     ].join('\n');
-    const file = { name: '授權工單.csv', text: async () => csv } as File;
+    const file = { name: '授權工單.csv', size: new TextEncoder().encode(csv).byteLength, type: 'text/csv', text: async () => csv } as File;
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('檔案已完成預覽'));
     for (const checkbox of screen.getAllByRole('checkbox')) fireEvent.click(checkbox);

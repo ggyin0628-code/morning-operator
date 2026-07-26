@@ -1,4 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 const requiredFiles = [
@@ -7,11 +9,14 @@ const requiredFiles = [
   'src/manufacturing_ops/analysis.ts', 'src/manufacturing_ops/fileParser.ts',
   'src/manufacturing_ops/authorization.ts', 'src/manufacturing_ops/approval.ts',
   'src/manufacturing_ops/report.ts', 'src/manufacturing_ops/commercial.ts',
+  'src/manufacturing_ops/uploadLimits.ts', 'src/manufacturing_ops/uploadSecurity.test.ts',
   'docs/QUICK_START.zh-TW.md', 'docs/USER_GUIDE.zh-TW.md',
   'docs/ACCEPTANCE_CHECKLIST.zh-TW.md', 'docs/DATA_AUTHORIZATION.zh-TW.md',
   'docs/COMMERCIAL_BOUNDARIES.zh-TW.md', 'docs/DEMO_SCRIPT.zh-TW.md',
+  'docs/SECURITY_UPLOAD_POLICY.zh-TW.md',
   'docs/assets/dashboard-demo.png', 'docs/assets/authorization-demo.png', 'docs/assets/commercial-plan-demo.png',
   'playwright.config.ts', 'tests/e2e/commercial-delivery.spec.ts',
+  'vendor/xlsx-0.20.3.tgz', 'vendor/xlsx-0.20.3.sha256', 'vendor/README.md',
 ];
 
 for (const file of requiredFiles) await stat(file);
@@ -48,8 +53,10 @@ for (const safeguard of ['不得自動修改生產排程', '不得自動建立�
 for (const ignored of ['node_modules/', 'dist/', '.pnpm-store/', '.playwright-cli/', '.DS_Store', '*.log', '.env', '.env.local', '.env.*.local', 'output/', 'test-results/', 'playwright-report/', 'coverage/']) {
   if (!gitignore.includes(ignored)) throw new Error(`.gitignore 缺少：${ignored}`);
 }
-if (!quickStart.includes('pnpm@11.5.2') || !readme.includes('playwright install chromium')) throw new Error('README／快速開始缺少固定 pnpm 或 Playwright Chromium 安裝方式。');
-const packageManagerMajor = JSON.parse(packageJson).packageManager?.match(/pnpm@(\d+)/)?.[1];
+const parsedPackageJson = JSON.parse(packageJson);
+const declaredPnpmVersion = parsedPackageJson.packageManager?.match(/pnpm@([\d.]+)/)?.[1];
+if (!declaredPnpmVersion || !quickStart.includes(`pnpm@${declaredPnpmVersion}`) || !readme.includes('playwright install chromium')) throw new Error('README／快速開始缺少宣告的 pnpm 或 Playwright Chromium 安裝方式。');
+const packageManagerMajor = parsedPackageJson.packageManager?.match(/pnpm@(\d+)/)?.[1];
 const workflowPnpmMajor = workflow.match(/version:\s*(\d+)/)?.[1];
 if (!packageManagerMajor || packageManagerMajor !== workflowPnpmMajor) throw new Error('packageManager 與 GitHub Actions 的 pnpm major 不一致。');
 
@@ -66,7 +73,20 @@ for (const phrase of ['老師', '作業', '批改', '第二輪', '驗收用', '�
 if (/fetch\s*\(|XMLHttpRequest|https?:\/\/(?:api\.|checkout\.|line\.)/i.test(commercialUi)) throw new Error('商業方案或導入需求評估包含外部傳送／金流呼叫。');
 if (!app.includes("sourceMode === 'upload' ? createAuthorizationRecord") || !app.includes("sourceMode === 'sample'")) throw new Error('範例／上傳資料的授權流程未明確分流。');
 if (!commercialLogic.includes('並非正式報價或獲利保證')) throw new Error('方案頁缺少非正式報價／非保證聲明。');
-if (!JSON.parse(packageJson).scripts?.['test:e2e']) throw new Error('package.json 缺少 test:e2e。');
+if (!parsedPackageJson.scripts?.['test:e2e']) throw new Error('package.json 缺少 test:e2e。');
+
+const expectedXlsxSpecifier = 'file:vendor/xlsx-0.20.3.tgz';
+if (parsedPackageJson.dependencies?.xlsx !== expectedXlsxSpecifier) throw new Error(`xlsx 必須固定為 ${expectedXlsxSpecifier}。`);
+if (packageJson.includes('"xlsx": "latest"')) throw new Error('package.json 仍包含 xlsx latest。');
+const checksumRecord = (await readFile('vendor/xlsx-0.20.3.sha256', 'utf8')).trim().split(/\s+/)[0];
+const actualChecksum = createHash('sha256').update(await readFile('vendor/xlsx-0.20.3.tgz')).digest('hex');
+if (checksumRecord !== actualChecksum) throw new Error('xlsx 官方 tarball SHA-256 與紀錄不符。');
+const tarPackage = JSON.parse(execFileSync('tar', ['-xOf', 'vendor/xlsx-0.20.3.tgz', 'package/package.json'], { encoding: 'utf8' }));
+if (tarPackage.version !== '0.20.3') throw new Error('vendor tarball 內 xlsx 版本不是 0.20.3。');
+const installedXlsx = JSON.parse(await readFile('node_modules/xlsx/package.json', 'utf8'));
+if (installedXlsx.version !== '0.20.3') throw new Error('node_modules 實際 xlsx 版本不是 0.20.3。');
+const lockfile = await readFile('pnpm-lock.yaml', 'utf8');
+if (!lockfile.includes(expectedXlsxSpecifier) || lockfile.includes('xlsx@0.18.5') || /xlsx:\s*\n\s+specifier: latest/.test(lockfile)) throw new Error('pnpm-lock.yaml 的 xlsx 解析不安全。');
 
 const markdownFiles = ['README.md', 'ATTRIBUTION.md', ...requiredFiles.filter((file) => file.endsWith('.md'))];
 for (const markdownFile of new Set(markdownFiles)) {

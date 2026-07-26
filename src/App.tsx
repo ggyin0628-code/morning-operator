@@ -100,6 +100,13 @@ export default function App() {
       setMessage(`檔案已完成預覽，完成資料授權後即可分析。共 ${result.totalRows} 筆，成功 ${result.validRows.length} 筆，失敗 ${result.errors.length} 筆。`);
       if (!result.validRows.length) setError('沒有可分析的有效資料列，請下載錯誤報告並修正。');
     } catch (caught) {
+      setStagedOrders([]);
+      setImportErrors([]);
+      setSourceMode('none');
+      setSource('尚未載入');
+      setUploadTime('');
+      setChecks(emptyAuthorizationChecks());
+      invalidateAnalysis();
       setError(caught instanceof Error ? caught.message : '檔案解析失敗。');
     }
   }

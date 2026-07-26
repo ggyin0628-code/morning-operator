@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import * as XLSX from 'xlsx';
+import { requiredHeaders } from '../../src/manufacturing_ops/types';
+import { uploadLimits } from '../../src/manufacturing_ops/uploadLimits';
 
 const authorizationLabels = [
   '我確認有權使用及分析本次上傳資料。',
@@ -7,6 +10,19 @@ const authorizationLabels = [
   '我了解本系統為範例工具，不會修改 MES、SAP 或正式生產資料。',
   '我了解分析結果是管理建議，不是自動生產指令。',
 ];
+
+const validValues = (id: string) => [id, 'P-E2E', '安全測試零件', 10, 1, '2026-07-15', '2026-07-20', '車削', '研磨', '正常', '已成套', 'MC-E2E', 1000, '2026-07-22'];
+const validCsv = (count = 1) => [
+  requiredHeaders.join(','),
+  ...Array.from({ length: count }, (_, index) => validValues(`E2E-SEC-${index + 1}`).join(',')),
+].join('\n');
+const xlsxBuffer = (sheetCount = 1) => {
+  const workbook = XLSX.utils.book_new();
+  for (let index = 0; index < sheetCount; index += 1) {
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([[...requiredHeaders], validValues(`E2E-XLSX-${index + 1}`)]), `工單${index + 1}`);
+  }
+  return Buffer.from(XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }));
+};
 
 test('公開首頁只呈現一般 CNC 工廠使用語氣', async ({ page }) => {
   await page.goto('/');
@@ -82,6 +98,64 @@ test('上傳 CSV 可預覽但未授權不能分析，完成四項後可分析', 
   await expect(page.getByRole('status')).toContainText('分析完成：1 筆有效工單');
   await expect(page.getByTestId('authorization-status')).toHaveText('已授權');
   await expect(page.getByTestId('authorization-time')).not.toHaveText('—');
+});
+
+test('超過 5 MiB 的檔案在讀取前拒絕且可恢復上傳正常 CSV', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await page.getByTestId('work-order-file-input').setInputFiles({
+    name: 'too-large.csv', mimeType: 'text/csv', buffer: Buffer.alloc(uploadLimits.maxFileBytes + 1, 0x61),
+  });
+  await expect(page.getByRole('status')).toContainText('檔案超過 5 MiB 上限');
+  await expect(page.getByTestId('data-preview').getByRole('table')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '下載每日報告' })).toBeDisabled();
+  await page.getByRole('button', { name: '執行生產異常分析' }).click();
+  await expect(page.getByRole('status')).toContainText('目前沒有可分析的有效資料');
+
+  await page.getByTestId('work-order-file-input').setInputFiles({ name: 'recovery.csv', mimeType: 'text/csv', buffer: Buffer.from(validCsv()) });
+  await expect(page.getByRole('cell', { name: 'E2E-SEC-1' })).toBeVisible();
+  const dimensions = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+  expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
+});
+
+for (const extension of ['xls', 'xlsm'] as const) {
+  test(`拒絕 .${extension} 且不建立預覽`, async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('work-order-file-input').setInputFiles({ name: `unsafe.${extension}`, mimeType: 'application/octet-stream', buffer: Buffer.from('not-supported') });
+    await expect(page.getByRole('status')).toContainText('不支援 XLS、XLSM 或 XLSB 格式');
+    await expect(page.getByTestId('data-preview').getByRole('table')).toHaveCount(0);
+    await expect(page.getByTestId('authorization-status')).toHaveText('未適用');
+  });
+}
+
+test('正常 XLSX 可預覽並在完成授權後分析', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('work-order-file-input').setInputFiles({
+    name: 'normal.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: xlsxBuffer(),
+  });
+  await expect(page.getByRole('cell', { name: 'E2E-XLSX-1' })).toBeVisible();
+  await expect(page.getByTestId('hero-status')).toHaveText('待資料授權');
+  for (const label of authorizationLabels) await page.getByRole('checkbox', { name: label }).check();
+  await page.getByRole('button', { name: '執行生產異常分析' }).click();
+  await expect(page.getByRole('status')).toContainText('分析完成：1 筆有效工單');
+  await expect(page.getByTestId('authorization-status')).toHaveText('已授權');
+});
+
+test('多工作表 XLSX 被拒絕並顯示工作表數量', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('work-order-file-input').setInputFiles({
+    name: 'two-sheets.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: xlsxBuffer(2),
+  });
+  await expect(page.getByRole('status')).toContainText('工作簿共有 2 張工作表，只允許 1 張');
+  await expect(page.getByTestId('data-preview').getByRole('table')).toHaveCount(0);
+});
+
+test('5,001 筆 CSV 被拒絕且不能分析', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('work-order-file-input').setInputFiles({ name: '5001.csv', mimeType: 'text/csv', buffer: Buffer.from(validCsv(uploadLimits.maxRows + 1)) });
+  await expect(page.getByRole('status')).toContainText('超過 5,000 筆上限');
+  await expect(page.getByTestId('data-preview').getByRole('table')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '下載每日報告' })).toBeDisabled();
 });
 
 test('CSV／XLSX 範本與錯誤報告可下載，XLSX 範本可重新匯入', async ({ page }) => {

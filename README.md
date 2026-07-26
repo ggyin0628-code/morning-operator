@@ -1,6 +1,6 @@
 # CNC 早安廠長
 
-「AI 生產異常與缺料追蹤助手」讓 CNC 加工廠、生管、物管與裝配主管匯入 Excel / CSV，在瀏覽器本機產生每日生產異常摘要。
+「AI 生產異常與缺料追蹤助手」讓 CNC 加工廠、生管、物管與裝配主管匯入 CSV／XLSX，在瀏覽器本機產生每日生產異常摘要。
 
 > 本專案是本機優先的公開範例工具。它不修改生產排程、不建立採購單、不連接 MES／SAP、不啟用金流、不寄送 Email／LINE，也不保證獲利、節省工時或改善交期。
 
@@ -12,8 +12,8 @@
 ## 啟動
 
 ```bash
-npx --yes pnpm@11.5.2 install
-npx --yes pnpm@11.5.2 dev
+npx --yes pnpm@11.9.0 install
+npx --yes pnpm@11.9.0 dev
 ```
 
 需求為 Node.js 24 與 pnpm 11。開啟 `http://127.0.0.1:5173`。首頁可一鍵載入 24 筆繁體中文範例工單，也可下載範例 CSV 後再匯入測試。
@@ -24,7 +24,13 @@ npx --yes pnpm@11.5.2 dev
 
 第一個工作表必須包含：工單號碼、品號、品名、訂單數量、已完成數量、預計開始日、預計完成日、目前製程、下一製程、缺料狀態、成套狀態、機台編號、庫存金額、客戶交期。
 
-支援 `.csv`、`.xlsx` 與 `.xls`。資料只在目前瀏覽器工作階段的記憶體內解析，不會送往伺服器。
+只支援 `.csv` 與 `.xlsx`。單檔上限 5 MiB，最多 5,000 筆資料、30 欄、1 張工作表，文字儲存格最多 500 字元；不支援 `.xls`、`.xlsm`、`.xlsb`，也不接受公式或巨集。資料只在目前瀏覽器工作階段的記憶體內解析，不會送往伺服器。
+
+## 試算表上傳安全
+
+專案使用從 SheetJS 官方 CDN vendoring 的 SheetJS Community Edition 0.20.3，tarball 來源與本地 SHA-256 記錄於 [`vendor/README.md`](vendor/README.md)。供應鏈與上傳限制驗證詳見 [`docs/SECURITY_UPLOAD_POLICY.zh-TW.md`](docs/SECURITY_UPLOAD_POLICY.zh-TW.md)。
+
+系統限制檔案格式、大小與資料量，拒絕公式及不支援格式，並使用 SheetJS CE 0.20.3。正式生產環境仍應搭配伺服器端掃描、隔離處理及組織資安政策。
 
 ## 快速體驗流程
 
@@ -56,12 +62,12 @@ npx --yes pnpm@11.5.2 dev
 ## 驗證
 
 ```bash
-npx --yes pnpm@11.5.2 typecheck
-npx --yes pnpm@11.5.2 test
-npx --yes pnpm@11.5.2 build
-npx --yes pnpm@11.5.2 verify
-npx --yes pnpm@11.5.2 exec playwright install chromium
-npx --yes pnpm@11.5.2 test:e2e
+npx --yes pnpm@11.9.0 typecheck
+npx --yes pnpm@11.9.0 test
+npx --yes pnpm@11.9.0 build
+npx --yes pnpm@11.9.0 verify
+npx --yes pnpm@11.9.0 exec playwright install chromium
+npx --yes pnpm@11.9.0 test:e2e
 ```
 
 Playwright 的 Chromium 只用於本機端對端驗收；不需要 `sudo` 或 macOS 額外系統權限。

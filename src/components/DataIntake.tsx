@@ -2,7 +2,7 @@ import { useRef, type ChangeEvent, type DragEvent } from 'react';
 import { AlertTriangle, ArrowDownToLine, CheckCircle2, FileSpreadsheet, ShieldCheck, Upload } from 'lucide-react';
 import {
   AUTHORIZATION_VERSION, authorizationItems, hasCompleteAuthorization, manufacturingOpsPack,
-  requiredHeaders, type AuthorizationChecks, type AuthorizationItemId, type AuthorizationRecord,
+  requiredHeaders, uploadLimitLabels, uploadLimits, type AuthorizationChecks, type AuthorizationItemId, type AuthorizationRecord,
   type ApprovalStatus, type DataSourceMode, type ImportError, type WorkOrder,
 } from '../manufacturing_ops';
 
@@ -90,9 +90,9 @@ export function DataIntake(props: Props) {
           <div className="field-spec-grid">{requiredHeaders.map((header) => <div key={header}><strong>{header}</strong><span>{fieldHints[header]}</span></div>)}</div>
         </details>
         <div className="drop-zone" onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
-          <Upload size={23} /><div><strong>上傳 Excel／CSV</strong><span>可先選擇檔案並在本機預覽；完成四項授權後才能分析。</span></div>
+          <Upload size={23} /><div><strong>上傳 CSV／XLSX</strong><span data-testid="upload-security-limits">支援 {uploadLimitLabels.supportedFormats}，單檔上限 {uploadLimitLabels.maxFileSize}，最多 {uploadLimits.maxRows.toLocaleString('en-US')} 筆、{uploadLimits.maxColumns} 欄及 {uploadLimits.maxSheets} 張工作表。</span><span>不支援 XLS、XLSM、XLSB；不接受公式或巨集。檔案只在目前瀏覽器處理，不傳送到外部服務。</span></div>
           <button className="primary compact" onClick={() => inputRef.current?.click()}>選擇檔案</button>
-          <input ref={inputRef} data-testid="work-order-file-input" hidden type="file" accept=".csv,.xlsx,.xls" onChange={handleFile} />
+          <input ref={inputRef} data-testid="work-order-file-input" hidden type="file" accept=".csv,.xlsx" onChange={handleFile} />
         </div>
         <button className="analysis-button" onClick={props.onRunAnalysis}><ShieldCheck size={17} />執行生產異常分析</button>
       </article>
@@ -108,7 +108,7 @@ export function DataIntake(props: Props) {
         </dl>
       </article>
 
-      <article className="panel preview-panel">
+      <article className="panel preview-panel" data-testid="data-preview">
         <div className="panel-heading"><div><span className="section-kicker">DATA PREVIEW</span><h2>上傳後資料預覽</h2></div><span className="count-chip">前 5 筆</span></div>
         {props.stagedOrders.length ? <div className="table-wrap"><table><thead><tr><th>工單號碼</th><th>品號／品名</th><th>數量</th><th>製程</th><th>缺料／成套</th><th>機台</th></tr></thead><tbody>{props.stagedOrders.slice(0, 5).map((order) => <tr key={order.工單號碼}><td><strong>{order.工單號碼}</strong></td><td>{order.品號}<small>{order.品名}</small></td><td>{order.已完成數量}／{order.訂單數量}</td><td>{order.目前製程}<small>→ {order.下一製程}</small></td><td>{order.缺料狀態}<small>{order.成套狀態}</small></td><td>{order.機台編號}</td></tr>)}</tbody></table></div> : <div className="empty">尚未載入資料。</div>}
         {props.importErrors.length > 0 && <div className="import-errors"><div><strong>錯誤資料列與原因</strong><button onClick={props.onDownloadErrors}><ArrowDownToLine size={14} />下載錯誤報告</button></div><ul>{props.importErrors.slice(0, 8).map((error) => <li key={`${error.row}-${error.orderId}`}><span>第 {error.row} 列 {error.orderId && `· ${error.orderId}`}</span>{error.reason}</li>)}</ul></div>}

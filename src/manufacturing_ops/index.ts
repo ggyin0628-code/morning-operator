@@ -1,13 +1,15 @@
 export { analyzeWorkOrders, riskLevelFor } from './analysis';
 export { manufacturingOpsPack } from './config';
 export { demoWorkOrders } from './demoData';
-export { downloadDemoCsv, downloadDemoXlsx, parseWorkOrderFile, parseWorkOrderFileDetailed } from './fileParser';
+export { downloadDemoCsv, downloadDemoXlsx, parseWorkOrderFile, parseWorkOrderFileDetailed, validateUploadFileBeforeRead, validateWorkbookSheetCount } from './fileParser';
 export { AUTHORIZATION_VERSION, authorizationItems, authorizationRecordContainsPersonalData, createAuthorizationRecord, createDemoSessionId, emptyAuthorizationChecks, hasCompleteAuthorization } from './authorization';
 export { approvalStatuses, blockConsequentialAction, consequentialActions, recommendationApproval } from './approval';
 export { benefitDisclaimer, calculateBenefit, createIntroductionRecommendation, pricingDisclaimer } from './commercial';
 export { buildAnomalyCsv, buildDailyReport, buildErrorCsv, downloadTextFile, workOrderPreview } from './report';
 export { requiredHeaders } from './types';
+export { supportedUploadExtensions, unsupportedSpreadsheetExtensions, uploadLimitLabels, uploadLimits } from './uploadLimits';
 export type { AuthorizationChecks, AuthorizationRecord, AuthorizationItemId } from './authorization';
 export type { BenefitInputs, BenefitResult, IntroductionEvaluation, IntroductionRecommendation } from './commercial';
 export type { ReportMetadata } from './report';
+export type { SupportedUploadExtension } from './fileParser';
 export type { AnalyzedOrder, ApprovalStatus, DataSourceMode, ImportError, ImportResult, ManufacturingAnalysis, RecommendationApproval, RiskKind, RiskLevel, WorkOrder } from './types';
